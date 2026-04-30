@@ -1,0 +1,682 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Control de Stock</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Syne:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0f0f0f;
+    --surface: #1a1a1a;
+    --surface2: #222;
+    --border: #2e2e2e;
+    --accent: #c8f135;
+    --accent-dim: #a8cc25;
+    --text: #f0f0f0;
+    --text-muted: #888;
+    --text-dim: #555;
+    --danger: #ff4d4d;
+    --success: #4dff9a;
+    --warning: #ffb84d;
+    --mono: 'DM Mono', monospace;
+    --sans: 'Syne', sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--bg); color: var(--text); font-family: var(--sans); min-height: 100vh; }
+
+  /* HEADER */
+  header {
+    border-bottom: 1px solid var(--border);
+    padding: 16px 32px;
+    display: flex; align-items: center; justify-content: space-between;
+    position: sticky; top: 0; background: var(--bg); z-index: 100;
+  }
+  .logo { font-size: 18px; font-weight: 700; letter-spacing: -0.5px; }
+  .logo span { color: var(--accent); }
+  .live-badge {
+    display: flex; align-items: center; gap: 6px;
+    font-family: var(--mono); font-size: 11px; color: var(--text-muted);
+  }
+  .live-dot {
+    width: 7px; height: 7px; border-radius: 50%;
+    background: var(--success); animation: pulse 2s infinite;
+  }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.4} }
+
+  /* LAYOUT */
+  main { max-width: 1100px; margin: 0 auto; padding: 32px; }
+
+  /* USER BAR */
+  .user-bar {
+    display: flex; align-items: center; gap: 12px; margin-bottom: 32px;
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 10px; padding: 12px 16px;
+  }
+  .user-bar label { font-family: var(--mono); font-size: 12px; color: var(--text-muted); }
+  .user-bar input {
+    background: transparent; border: none; color: var(--accent);
+    font-family: var(--mono); font-size: 14px; font-weight: 500;
+    outline: none; flex: 1; min-width: 120px;
+  }
+  .user-bar input::placeholder { color: var(--text-dim); }
+
+  /* STATS */
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; margin-bottom: 28px; }
+  .stat {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 10px; padding: 14px 16px;
+  }
+  .stat-label { font-family: var(--mono); font-size: 10px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 6px; }
+  .stat-value { font-size: 26px; font-weight: 700; line-height: 1; }
+  .stat-value.accent { color: var(--accent); }
+  .stat-value.warning { color: var(--warning); }
+  .stat-value.danger { color: var(--danger); }
+
+  /* SEARCH + ADD */
+  .toolbar { display: flex; gap: 10px; margin-bottom: 20px; flex-wrap: wrap; }
+  .search-wrap { flex: 1; min-width: 180px; position: relative; }
+  .search-wrap input {
+    width: 100%; background: var(--surface); border: 1px solid var(--border);
+    border-radius: 8px; padding: 10px 14px 10px 36px;
+    color: var(--text); font-family: var(--sans); font-size: 14px; outline: none;
+    transition: border-color 0.2s;
+  }
+  .search-wrap input:focus { border-color: var(--accent); }
+  .search-icon { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--text-dim); font-size: 14px; }
+  .btn {
+    padding: 10px 18px; border-radius: 8px; border: 1px solid var(--border);
+    font-family: var(--sans); font-size: 14px; font-weight: 600; cursor: pointer;
+    transition: all 0.15s; white-space: nowrap;
+  }
+  .btn-primary { background: var(--accent); color: #0f0f0f; border-color: var(--accent); }
+  .btn-primary:hover { background: var(--accent-dim); }
+  .btn-ghost { background: transparent; color: var(--text-muted); }
+  .btn-ghost:hover { background: var(--surface); color: var(--text); }
+  .btn-danger { background: transparent; color: var(--danger); border-color: #ff4d4d44; }
+  .btn-danger:hover { background: #ff4d4d18; }
+
+  /* TABLE */
+  .table-wrap { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }
+  table { width: 100%; border-collapse: collapse; }
+  thead th {
+    text-align: left; padding: 12px 16px;
+    font-family: var(--mono); font-size: 10px; color: var(--text-dim);
+    text-transform: uppercase; letter-spacing: 1px;
+    border-bottom: 1px solid var(--border); font-weight: 500;
+  }
+  tbody tr { border-bottom: 1px solid #1e1e1e; transition: background 0.1s; }
+  tbody tr:last-child { border-bottom: none; }
+  tbody tr:hover { background: #ffffff05; }
+  td { padding: 13px 16px; font-size: 14px; }
+  .code-cell { font-family: var(--mono); font-size: 12px; color: var(--text-muted); }
+  .qty-cell { font-family: var(--mono); font-weight: 500; }
+  .qty-low { color: var(--danger); }
+  .qty-ok { color: var(--success); }
+  .price-cell { font-family: var(--mono); }
+  .actions { display: flex; gap: 6px; }
+  .icon-btn {
+    width: 30px; height: 30px; border-radius: 6px; border: 1px solid var(--border);
+    background: transparent; cursor: pointer; font-size: 14px;
+    display: flex; align-items: center; justify-content: center;
+    color: var(--text-muted); transition: all 0.15s;
+  }
+  .icon-btn:hover { background: var(--surface2); color: var(--text); }
+  .icon-btn.del:hover { background: #ff4d4d18; color: var(--danger); border-color: #ff4d4d44; }
+  .empty-row td { text-align: center; padding: 40px; color: var(--text-dim); font-size: 13px; }
+
+  /* MODAL */
+  .overlay {
+    display: none; position: fixed; inset: 0;
+    background: rgba(0,0,0,0.7); z-index: 200;
+    align-items: center; justify-content: center;
+  }
+  .overlay.open { display: flex; }
+  .modal {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 14px; padding: 28px; width: 420px; max-width: 95vw;
+  }
+  .modal h2 { font-size: 18px; font-weight: 700; margin-bottom: 20px; }
+  .field { margin-bottom: 16px; }
+  .field label { display: block; font-family: var(--mono); font-size: 11px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 6px; }
+  .field input, .field select {
+    width: 100%; background: var(--bg); border: 1px solid var(--border);
+    border-radius: 8px; padding: 10px 12px;
+    color: var(--text); font-family: var(--sans); font-size: 14px; outline: none;
+    transition: border-color 0.2s;
+  }
+  .field input:focus, .field select:focus { border-color: var(--accent); }
+  .modal-row { display: flex; gap: 10px; }
+  .modal-row .field { flex: 1; }
+  .modal-actions { display: flex; gap: 10px; justify-content: flex-end; margin-top: 24px; }
+
+  /* MOVEMENT MODAL */
+  .mov-type { display: flex; gap: 8px; margin-bottom: 16px; }
+  .mov-type button {
+    flex: 1; padding: 8px; border-radius: 8px; border: 1px solid var(--border);
+    background: transparent; color: var(--text-muted); font-family: var(--sans);
+    font-size: 13px; font-weight: 600; cursor: pointer; transition: all 0.15s;
+  }
+  .mov-type button.active-in { background: #4dff9a18; color: var(--success); border-color: #4dff9a44; }
+  .mov-type button.active-out { background: #ff4d4d18; color: var(--danger); border-color: #ff4d4d44; }
+
+  /* LOG */
+  .log-section { margin-top: 36px; }
+  .log-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+  .log-header h2 { font-size: 15px; font-weight: 600; }
+  .log-list { display: flex; flex-direction: column; gap: 6px; max-height: 300px; overflow-y: auto; }
+  .log-item {
+    display: flex; align-items: center; gap: 12px;
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 8px; padding: 10px 14px; font-size: 13px;
+  }
+  .log-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+  .log-dot.in { background: var(--success); }
+  .log-dot.out { background: var(--danger); }
+  .log-item-text { flex: 1; }
+  .log-item-meta { font-family: var(--mono); font-size: 11px; color: var(--text-dim); }
+  .log-user { font-family: var(--mono); font-size: 11px; color: var(--accent); }
+
+  /* TOAST */
+  .toast {
+    position: fixed; bottom: 24px; right: 24px; z-index: 999;
+    background: var(--surface); border: 1px solid var(--accent);
+    border-radius: 10px; padding: 12px 18px; font-size: 13px;
+    transform: translateY(80px); opacity: 0;
+    transition: all 0.3s cubic-bezier(0.34,1.56,0.64,1);
+    pointer-events: none;
+  }
+  .toast.show { transform: translateY(0); opacity: 1; }
+
+  /* FIREBASE SETUP */
+  .setup-screen {
+    max-width: 520px; margin: 80px auto; padding: 32px;
+    background: var(--surface); border: 1px solid var(--border); border-radius: 14px;
+  }
+  .setup-screen h1 { font-size: 22px; font-weight: 700; margin-bottom: 8px; }
+  .setup-screen p { font-size: 13px; color: var(--text-muted); line-height: 1.6; margin-bottom: 20px; }
+  .setup-screen .steps { margin-bottom: 24px; }
+  .setup-step { display: flex; gap: 12px; margin-bottom: 12px; font-size: 13px; }
+  .step-num {
+    width: 22px; height: 22px; border-radius: 50%; background: var(--accent);
+    color: #0f0f0f; font-weight: 700; font-size: 11px;
+    display: flex; align-items: center; justify-content: center; flex-shrink: 0; margin-top: 1px;
+  }
+  .setup-link { color: var(--accent); text-decoration: none; }
+  .setup-link:hover { text-decoration: underline; }
+  .config-area {
+    background: var(--bg); border: 1px solid var(--border);
+    border-radius: 8px; padding: 14px; margin-bottom: 16px;
+    font-family: var(--mono); font-size: 12px; color: var(--text-muted);
+    white-space: pre; overflow-x: auto;
+  }
+  .setup-input {
+    width: 100%; background: var(--bg); border: 1px solid var(--border);
+    border-radius: 8px; padding: 10px 12px;
+    color: var(--text); font-family: var(--mono); font-size: 12px; outline: none;
+    margin-bottom: 10px; resize: vertical; min-height: 100px;
+  }
+  .setup-input:focus { border-color: var(--accent); }
+  #setup-error { color: var(--danger); font-size: 12px; font-family: var(--mono); margin-top: 8px; display: none; }
+
+  .tab-bar { display: flex; gap: 4px; margin-bottom: 24px; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 4px; }
+  .tab-btn {
+    flex: 1; padding: 8px; border-radius: 7px; border: none;
+    background: transparent; color: var(--text-muted); font-family: var(--sans);
+    font-size: 13px; font-weight: 600; cursor: pointer; transition: all 0.15s;
+  }
+  .tab-btn.active { background: var(--accent); color: #0f0f0f; }
+</style>
+</head>
+<body>
+
+<!-- SETUP SCREEN -->
+<div id="setup-screen" class="setup-screen" style="display:none">
+  <h1>Configurar base de datos</h1>
+  <p>Esta app usa <strong>Firebase</strong> (gratuito) para sincronizar el stock en tiempo real entre tus 3 PCs. Solo necesitás configurarlo una vez.</p>
+  <div class="steps">
+    <div class="setup-step">
+      <div class="step-num">1</div>
+      <div>Entrá a <a class="setup-link" href="https://console.firebase.google.com" target="_blank">console.firebase.google.com</a> con tu cuenta de Google y creá un proyecto nuevo (el nombre que quieras).</div>
+    </div>
+    <div class="setup-step">
+      <div class="step-num">2</div>
+      <div>Dentro del proyecto, andá a <strong>Firestore Database</strong> → <em>Crear base de datos</em> → elegí <strong>modo de prueba</strong> (podés cambiar las reglas después).</div>
+    </div>
+    <div class="setup-step">
+      <div class="step-num">3</div>
+      <div>Andá a <strong>Configuración del proyecto</strong> (ícono ⚙️) → <em>Tus apps</em> → agregá una app Web → copiá el objeto <code>firebaseConfig</code> que aparece.</div>
+    </div>
+    <div class="setup-step">
+      <div class="step-num">4</div>
+      <div>Pegá ese objeto JSON acá abajo y hacé clic en <strong>Conectar</strong>.</div>
+    </div>
+  </div>
+  <div class="config-area">{
+  "apiKey": "...",
+  "authDomain": "tu-proyecto.firebaseapp.com",
+  "projectId": "tu-proyecto",
+  "storageBucket": "...",
+  "messagingSenderId": "...",
+  "appId": "..."
+}</div>
+  <textarea class="setup-input" id="config-input" placeholder='Pegá aquí el objeto firebaseConfig...'></textarea>
+  <div id="setup-error"></div>
+  <button class="btn btn-primary" style="width:100%" onclick="connectFirebase()">Conectar →</button>
+</div>
+
+<!-- APP MAIN -->
+<div id="app" style="display:none">
+  <header>
+    <div class="logo">Stock<span>.</span>live</div>
+    <div class="live-badge">
+      <div class="live-dot"></div>
+      <span id="live-label">en vivo</span>
+    </div>
+  </header>
+
+  <main>
+    <!-- USER BAR -->
+    <div class="user-bar">
+      <label>Operador:</label>
+      <input type="text" id="username" placeholder="Ingresá tu nombre" maxlength="30">
+    </div>
+
+    <!-- TABS -->
+    <div class="tab-bar">
+      <button class="tab-btn active" onclick="showTab('stock')">Inventario</button>
+      <button class="tab-btn" onclick="showTab('log')">Movimientos</button>
+    </div>
+
+    <!-- STOCK TAB -->
+    <div id="tab-stock">
+      <!-- STATS -->
+      <div class="stats">
+        <div class="stat">
+          <div class="stat-label">Total productos</div>
+          <div class="stat-value accent" id="stat-total">—</div>
+        </div>
+        <div class="stat">
+          <div class="stat-label">Stock bajo (&lt;5)</div>
+          <div class="stat-value warning" id="stat-low">—</div>
+        </div>
+        <div class="stat">
+          <div class="stat-label">Sin stock</div>
+          <div class="stat-value danger" id="stat-zero">—</div>
+        </div>
+        <div class="stat">
+          <div class="stat-label">Valor total</div>
+          <div class="stat-value" id="stat-value" style="font-size:18px">—</div>
+        </div>
+      </div>
+
+      <!-- TOOLBAR -->
+      <div class="toolbar">
+        <div class="search-wrap">
+          <span class="search-icon">⌕</span>
+          <input type="text" id="search" placeholder="Buscar por nombre o código..." oninput="renderTable()">
+        </div>
+        <button class="btn btn-primary" onclick="openModal('add')">+ Agregar producto</button>
+      </div>
+
+      <!-- TABLE -->
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Código</th>
+              <th>Nombre</th>
+              <th>Cantidad</th>
+              <th>Precio unit.</th>
+              <th>Acciones</th>
+            </tr>
+          </thead>
+          <tbody id="table-body"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- LOG TAB -->
+    <div id="tab-log" style="display:none">
+      <div class="log-header">
+        <h2>Historial de movimientos</h2>
+      </div>
+      <div class="log-list" id="log-list"></div>
+    </div>
+  </main>
+</div>
+
+<!-- PRODUCT MODAL -->
+<div class="overlay" id="product-modal">
+  <div class="modal">
+    <h2 id="modal-title">Agregar producto</h2>
+    <div class="field">
+      <label>Código</label>
+      <input type="text" id="f-code" placeholder="Ej: PRD-001">
+    </div>
+    <div class="field">
+      <label>Nombre</label>
+      <input type="text" id="f-name" placeholder="Ej: Tornillo 5mm">
+    </div>
+    <div class="modal-row">
+      <div class="field">
+        <label>Cantidad inicial</label>
+        <input type="number" id="f-qty" placeholder="0" min="0">
+      </div>
+      <div class="field">
+        <label>Precio unitario</label>
+        <input type="number" id="f-price" placeholder="0.00" min="0" step="0.01">
+      </div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" onclick="closeModal('product-modal')">Cancelar</button>
+      <button class="btn btn-primary" onclick="saveProduct()">Guardar</button>
+    </div>
+  </div>
+</div>
+
+<!-- MOVEMENT MODAL -->
+<div class="overlay" id="mov-modal">
+  <div class="modal">
+    <h2 id="mov-title">Registrar movimiento</h2>
+    <div class="mov-type">
+      <button id="btn-in" class="active-in" onclick="setMovType('in')">▲ Entrada</button>
+      <button id="btn-out" onclick="setMovType('out')">▼ Salida</button>
+    </div>
+    <div class="field">
+      <label>Cantidad</label>
+      <input type="number" id="m-qty" placeholder="0" min="1">
+    </div>
+    <div class="field">
+      <label>Nota (opcional)</label>
+      <input type="text" id="m-note" placeholder="Ej: compra a proveedor, venta mostrador...">
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" onclick="closeModal('mov-modal')">Cancelar</button>
+      <button class="btn btn-primary" onclick="saveMovement()">Confirmar</button>
+    </div>
+  </div>
+</div>
+
+<!-- TOAST -->
+<div class="toast" id="toast"></div>
+
+<!-- FIREBASE SDKs -->
+<script src="https://cdn.jsdelivr.net/npm/firebase@10.12.2/firebase-app-compat.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/firebase@10.12.2/firebase-firestore-compat.min.js"></script>
+
+<script>
+const CONFIG_KEY = 'stocklive_config';
+let db, productsRef, movRef;
+let products = {};
+let movements = [];
+let currentEditId = null;
+let movProductId = null;
+let movType = 'in';
+
+// ── INIT ──────────────────────────────────────────────
+function init() {
+  const saved = localStorage.getItem(CONFIG_KEY);
+  if (saved) {
+    try { startApp(JSON.parse(saved)); return; } catch(e) {}
+  }
+  document.getElementById('setup-screen').style.display = 'block';
+}
+
+function connectFirebase() {
+  const raw = document.getElementById('config-input').value.trim();
+  const errEl = document.getElementById('setup-error');
+  errEl.style.display = 'none';
+  let cfg;
+  try {
+    const cleaned = raw.replace(/\/\/.*/g,'').replace(/,\s*}/g,'}').replace(/,\s*]/g,']');
+    const jsonStr = cleaned.startsWith('{') ? cleaned : cleaned.match(/\{[\s\S]*\}/)?.[0];
+    cfg = JSON.parse(jsonStr);
+    if (!cfg.projectId) throw new Error('Falta projectId');
+  } catch(e) {
+    errEl.textContent = 'No se pudo leer la configuración. Asegurate de pegar el objeto completo.';
+    errEl.style.display = 'block';
+    return;
+  }
+  localStorage.setItem(CONFIG_KEY, JSON.stringify(cfg));
+  startApp(cfg);
+}
+
+function startApp(cfg) {
+  try {
+    if (!firebase.apps.length) firebase.initializeApp(cfg);
+  } catch(e) {
+    if (!firebase.apps.length) { showToast('Error al conectar con Firebase'); return; }
+  }
+  db = firebase.firestore();
+  productsRef = db.collection('productos');
+  movRef = db.collection('movimientos');
+
+  document.getElementById('setup-screen').style.display = 'none';
+  document.getElementById('app').style.display = 'block';
+
+  const savedUser = localStorage.getItem('stocklive_user');
+  if (savedUser) document.getElementById('username').value = savedUser;
+  document.getElementById('username').addEventListener('input', e => {
+    localStorage.setItem('stocklive_user', e.target.value);
+  });
+
+  // real-time listeners
+  productsRef.onSnapshot(snap => {
+    products = {};
+    snap.forEach(doc => products[doc.id] = { id: doc.id, ...doc.data() });
+    renderTable();
+    updateStats();
+  });
+
+  movRef.orderBy('timestamp', 'desc').limit(100).onSnapshot(snap => {
+    movements = [];
+    snap.forEach(doc => movements.push({ id: doc.id, ...doc.data() }));
+    renderLog();
+  });
+}
+
+// ── TABS ──────────────────────────────────────────────
+function showTab(t) {
+  document.getElementById('tab-stock').style.display = t==='stock' ? 'block' : 'none';
+  document.getElementById('tab-log').style.display   = t==='log'   ? 'block' : 'none';
+  document.querySelectorAll('.tab-btn').forEach((b,i) => {
+    b.classList.toggle('active', (i===0&&t==='stock')||(i===1&&t==='log'));
+  });
+}
+
+// ── STATS ─────────────────────────────────────────────
+function updateStats() {
+  const list = Object.values(products);
+  document.getElementById('stat-total').textContent = list.length;
+  document.getElementById('stat-low').textContent   = list.filter(p => p.qty > 0 && p.qty < 5).length;
+  document.getElementById('stat-zero').textContent  = list.filter(p => p.qty <= 0).length;
+  const val = list.reduce((s,p) => s + (p.qty||0)*(p.price||0), 0);
+  document.getElementById('stat-value').textContent = '$' + val.toLocaleString('es-AR', {minimumFractionDigits:2, maximumFractionDigits:2});
+}
+
+// ── TABLE ─────────────────────────────────────────────
+function renderTable() {
+  const q = document.getElementById('search').value.toLowerCase();
+  const list = Object.values(products).filter(p =>
+    !q || p.name?.toLowerCase().includes(q) || p.code?.toLowerCase().includes(q)
+  ).sort((a,b) => (a.name||'').localeCompare(b.name||''));
+
+  const tbody = document.getElementById('table-body');
+  if (!list.length) {
+    tbody.innerHTML = `<tr class="empty-row"><td colspan="5">No hay productos${q?' que coincidan con la búsqueda':''}</td></tr>`;
+    return;
+  }
+  tbody.innerHTML = list.map(p => {
+    const qtyClass = p.qty <= 0 ? 'qty-low' : p.qty < 5 ? 'qty-low' : 'qty-ok';
+    return `<tr>
+      <td class="code-cell">${esc(p.code||'—')}</td>
+      <td>${esc(p.name||'')}</td>
+      <td class="qty-cell ${qtyClass}">${p.qty||0}</td>
+      <td class="price-cell">$${Number(p.price||0).toLocaleString('es-AR',{minimumFractionDigits:2})}</td>
+      <td>
+        <div class="actions">
+          <button class="icon-btn" onclick="openMov('${p.id}')" title="Movimiento">⇅</button>
+          <button class="icon-btn" onclick="openModal('edit','${p.id}')" title="Editar">✎</button>
+          <button class="icon-btn del" onclick="deleteProduct('${p.id}')" title="Eliminar">✕</button>
+        </div>
+      </td>
+    </tr>`;
+  }).join('');
+}
+
+function esc(s) {
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+// ── PRODUCT MODAL ──────────────────────────────────────
+function openModal(mode, id) {
+  currentEditId = mode==='edit' ? id : null;
+  document.getElementById('modal-title').textContent = mode==='edit' ? 'Editar producto' : 'Agregar producto';
+  if (mode==='edit' && products[id]) {
+    const p = products[id];
+    document.getElementById('f-code').value  = p.code||'';
+    document.getElementById('f-name').value  = p.name||'';
+    document.getElementById('f-qty').value   = p.qty||0;
+    document.getElementById('f-price').value = p.price||0;
+  } else {
+    document.getElementById('f-code').value  = '';
+    document.getElementById('f-name').value  = '';
+    document.getElementById('f-qty').value   = '';
+    document.getElementById('f-price').value = '';
+  }
+  document.getElementById('product-modal').classList.add('open');
+}
+
+function closeModal(id) {
+  document.getElementById(id).classList.remove('open');
+}
+
+async function saveProduct() {
+  const code  = document.getElementById('f-code').value.trim();
+  const name  = document.getElementById('f-name').value.trim();
+  const qty   = parseInt(document.getElementById('f-qty').value)||0;
+  const price = parseFloat(document.getElementById('f-price').value)||0;
+  if (!name) { showToast('El nombre es obligatorio'); return; }
+  const user = getUser();
+  try {
+    if (currentEditId) {
+      const prev = products[currentEditId];
+      await productsRef.doc(currentEditId).update({ code, name, qty, price });
+      if (prev.qty !== qty) {
+        await logMovement(currentEditId, name, qty - prev.qty, user, 'ajuste manual');
+      }
+      showToast('Producto actualizado');
+    } else {
+      const doc = await productsRef.add({ code, name, qty, price, createdAt: firebase.firestore.FieldValue.serverTimestamp() });
+      if (qty > 0) await logMovement(doc.id, name, qty, user, 'stock inicial');
+      showToast('Producto agregado');
+    }
+    closeModal('product-modal');
+  } catch(e) { showToast('Error al guardar: ' + e.message); }
+}
+
+async function deleteProduct(id) {
+  if (!confirm('¿Eliminar este producto?')) return;
+  await productsRef.doc(id).delete();
+  showToast('Producto eliminado');
+}
+
+// ── MOVEMENT MODAL ─────────────────────────────────────
+function openMov(id) {
+  movProductId = id;
+  movType = 'in';
+  setMovType('in');
+  document.getElementById('m-qty').value  = '';
+  document.getElementById('m-note').value = '';
+  const p = products[id];
+  document.getElementById('mov-title').textContent = 'Movimiento — ' + (p?.name||'');
+  document.getElementById('mov-modal').classList.add('open');
+}
+
+function setMovType(t) {
+  movType = t;
+  document.getElementById('btn-in').className  = t==='in'  ? 'active-in'  : '';
+  document.getElementById('btn-out').className = t==='out' ? 'active-out' : '';
+}
+
+async function saveMovement() {
+  const qty  = parseInt(document.getElementById('m-qty').value);
+  const note = document.getElementById('m-note').value.trim();
+  if (!qty || qty <= 0) { showToast('Ingresá una cantidad válida'); return; }
+  const p = products[movProductId];
+  if (!p) return;
+  const delta = movType==='in' ? qty : -qty;
+  const newQty = (p.qty||0) + delta;
+  if (newQty < 0) { showToast('No hay suficiente stock para esta salida'); return; }
+  const user = getUser();
+  try {
+    await productsRef.doc(movProductId).update({ qty: newQty });
+    await logMovement(movProductId, p.name, delta, user, note);
+    closeModal('mov-modal');
+    showToast(movType==='in' ? `+${qty} registrado` : `-${qty} registrado`);
+  } catch(e) { showToast('Error: ' + e.message); }
+}
+
+async function logMovement(productId, productName, delta, user, note) {
+  await movRef.add({
+    productId, productName, delta,
+    user: user || 'Anónimo',
+    note: note || '',
+    timestamp: firebase.firestore.FieldValue.serverTimestamp()
+  });
+}
+
+// ── LOG ───────────────────────────────────────────────
+function renderLog() {
+  const el = document.getElementById('log-list');
+  if (!movements.length) {
+    el.innerHTML = '<div style="text-align:center;padding:32px;color:var(--text-dim);font-size:13px">Todavía no hay movimientos registrados</div>';
+    return;
+  }
+  el.innerHTML = movements.map(m => {
+    const isIn = m.delta > 0;
+    const ts = m.timestamp?.toDate ? m.timestamp.toDate() : new Date();
+    const timeStr = ts.toLocaleString('es-AR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
+    return `<div class="log-item">
+      <div class="log-dot ${isIn?'in':'out'}"></div>
+      <div class="log-item-text">
+        <strong>${esc(m.productName||'')}</strong>
+        ${m.note ? `<span style="color:var(--text-muted)"> — ${esc(m.note)}</span>` : ''}
+      </div>
+      <div style="display:flex;flex-direction:column;align-items:flex-end;gap:2px">
+        <span style="font-family:var(--mono);font-weight:500;color:${isIn?'var(--success)':'var(--danger)'}">
+          ${isIn?'+':''}${m.delta}
+        </span>
+        <span class="log-user">${esc(m.user||'')}</span>
+        <span class="log-item-meta">${timeStr}</span>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+// ── HELPERS ───────────────────────────────────────────
+function getUser() {
+  return document.getElementById('username').value.trim() || 'Anónimo';
+}
+
+let toastTimer;
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('show'), 2800);
+}
+
+// click outside to close modals
+document.addEventListener('click', e => {
+  if (e.target.classList.contains('overlay')) {
+    e.target.classList.remove('open');
+  }
+});
+
+init();
+</script>
+</body>
+</html>
